@@ -7,6 +7,7 @@
 #include <sys/time.h>
 #include <stdlib.h>
 
+static const int schedulePin = 2;
 static char serialLine[32];
 static size_t serialLineLen = 0;
 
@@ -62,6 +63,11 @@ void setup() {
   Serial.begin(115200);
   delay(5000);
 
+  pinMode(schedulePin, OUTPUT);
+  digitalWrite(schedulePin, HIGH);
+  delay(2000);
+  digitalWrite(schedulePin, LOW);
+
   // UK local time with DST transitions (GMT in winter, BST in summer).
   setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0/2", 1);
   tzset();
@@ -85,6 +91,10 @@ void loop() {
   time(&now);
   struct tm tmstruct;
   localtime_r(&now, &tmstruct);
+
+  bool pinHighWindow = (tmstruct.tm_hour >= 7) && (tmstruct.tm_hour < 9);
+  digitalWrite(schedulePin, pinHighWindow ? HIGH : LOW);
+
   strftime(buff, sizeof(buff), "%c", &tmstruct);
   Serial.println(buff);
   delay(1000);
