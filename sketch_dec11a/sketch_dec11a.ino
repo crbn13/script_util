@@ -1,0 +1,86 @@
+/* Simple demonstration of setting and printing the current time */
+/* The initial time will need to come from an RTC, NTP, or user */
+
+/* Released to the public domain by Earle F. Philhower, III <earlephilhower@yahoo.com> */
+
+#include <time.h>
+#include <sys/time.h>
+#include <stdlib.h>
+
+static char serialLine[32];
+static size_t serialLineLen = 0;
+
+bool trySetTimeFromUnix(const char *line) {
+  char *endPtr = nullptr;
+  unsigned long long epoch = strtoull(line, &endPtr, 10);
+
+  // Reject empty strings or non-numeric input.
+  if (endPtr == line || *endPtr != '\0') {
+    return false;
+  }
+
+  struct timeval tv;
+  tv.tv_sec = static_cast<time_t>(epoch);
+  tv.tv_usec = 0;
+  settimeofday(&tv, nullptr);
+  return true;
+}
+
+void processSerialTimeInput() {
+  while (Serial.available() > 0) {
+    char ch = static_cast<char>(Serial.read());
+
+    if (ch == '\r') {
+      continue;
+    }
+
+    if (ch == '\n') {
+      serialLine[serialLineLen] = '\0';
+      if (serialLineLen > 0) {
+        if (trySetTimeFromUnix(serialLine)) {
+          Serial.print("Time updated from Unix epoch: ");
+          Serial.println(serialLine);
+        } else {
+          Serial.println("Invalid input. Send Unix time like: 1765432100");
+        }
+      }
+      serialLineLen = 0;
+      continue;
+    }
+
+    if (serialLineLen < sizeof(serialLine) - 1) {
+      serialLine[serialLineLen++] = ch;
+    } else {
+      // Input too long; reset buffer to avoid partial parses.
+      serialLineLen = 0;
+      Serial.println("Input too long. Send only Unix epoch seconds.");
+    }
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(5000);
+  struct timeval tv;
+
+  tv.tv_sec = 1611198855; // Jan 21, 2021  3:14:15AM ...RPi Pico Release;
+  tv.tv_usec = 0;
+  settimeofday(&tv, nullptr);
+
+  Serial.println("Send Unix/POSIX time over Serial, then press Enter.");
+  Serial.println("Example: 1765432100");
+}
+
+void loop() {
+  processSerialTimeInput();
+
+  time_t now;
+  char buff[80];
+
+  time(&now);
+  struct tm tmstruct;
+  localtime_r(&now, &tmstruct);
+  strftime(buff, sizeof(buff), "%c", &tmstruct);
+  Serial.println(buff);
+  delay(1000);
+}
