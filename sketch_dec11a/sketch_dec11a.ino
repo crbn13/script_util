@@ -61,9 +61,14 @@ void processSerialTimeInput() {
 void setup() {
   Serial.begin(115200);
   delay(5000);
+
+  // UK local time with DST transitions (GMT in winter, BST in summer).
+  setenv("TZ", "GMT0BST,M3.5.0/1,M10.5.0/2", 1);
+  tzset();
+
   struct timeval tv;
 
-  tv.tv_sec = 1611198855; // Jan 21, 2021  3:14:15AM ...RPi Pico Release;
+  tv.tv_sec = 0; // unix epoch time 0
   tv.tv_usec = 0;
   settimeofday(&tv, nullptr);
 
