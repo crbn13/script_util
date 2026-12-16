@@ -19,7 +19,7 @@ TIMER_FILE="$SYSTEMD_USER_DIR/unix-time-sender.timer"
 
 mkdir -p "$SYSTEMD_USER_DIR"
 
-cat > "$SERVICE_FILE" <<EOF
+cat >"$SERVICE_FILE" <<EOF
 [Unit]
 Description=Send current Unix time to serial device
 
@@ -28,13 +28,13 @@ Type=oneshot
 ExecStart=$SENDER_SCRIPT $PORT $BAUD --once
 EOF
 
-cat > "$TIMER_FILE" <<EOF
+cat >"$TIMER_FILE" <<EOF
 [Unit]
 Description=Run Unix time serial sender every minute
 
 [Timer]
 OnBootSec=20s
-OnUnitActiveSec=1min
+OnUnitActiveSec=10seconds
 Persistent=true
 
 [Install]

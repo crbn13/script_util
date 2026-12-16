@@ -8,8 +8,26 @@
 #include <stdlib.h>
 
 static const int schedulePin = 2;
+#ifndef LED_BUILTIN
+static const int statusLedPin = 25;
+#else
+static const int statusLedPin = LED_BUILTIN;
+#endif
 static char serialLine[32];
 static size_t serialLineLen = 0;
+
+void flashStatusLedForFiveSeconds() {
+  unsigned long startMs = millis();
+  bool ledOn = false;
+
+  while (millis() - startMs < 5000) {
+    ledOn = !ledOn;
+    digitalWrite(statusLedPin, ledOn ? HIGH : LOW);
+    delay(100);
+  }
+
+  digitalWrite(statusLedPin, LOW);
+}
 
 bool trySetTimeFromUnix(const char *line) {
   char *endPtr = nullptr;
@@ -20,10 +38,25 @@ bool trySetTimeFromUnix(const char *line) {
     return false;
   }
 
+  time_t nowBeforeSet;
+  time(&nowBeforeSet);
+
+  time_t newEpoch = static_cast<time_t>(epoch);
+  long long deltaSeconds = static_cast<long long>(newEpoch) - static_cast<long long>(nowBeforeSet);
+  if (deltaSeconds < 0) {
+    deltaSeconds = -deltaSeconds;
+  }
+
   struct timeval tv;
-  tv.tv_sec = static_cast<time_t>(epoch);
+  tv.tv_sec = newEpoch;
   tv.tv_usec = 0;
   settimeofday(&tv, nullptr);
+
+  if (deltaSeconds > 60) {
+    Serial.println("Time jump > 60s detected, flashing LED for 5s.");
+    flashStatusLedForFiveSeconds();
+  }
+
   return true;
 }
 
@@ -61,9 +94,12 @@ void processSerialTimeInput() {
 
 void setup() {
   Serial.begin(115200);
-  delay(5000);
+  delay(1000);
 
   pinMode(schedulePin, OUTPUT);
+  pinMode(statusLedPin, OUTPUT);
+  digitalWrite(statusLedPin, LOW);
+
   digitalWrite(schedulePin, HIGH);
   delay(2000);
   digitalWrite(schedulePin, LOW);
